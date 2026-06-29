@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Needle Studio — original songs, composed live</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+  :root{
+    --bg:#17131F; --surface:#211B2E; --surface-2:#2C2440; --line:#39314D;
+    --gold:#F0B954; --gold-dim:#9c7f3e; --rose:#FF6584;
+    --text:#F6F1E9; --muted:#978CA8;
+    --shadow:0 18px 50px -12px rgba(0,0,0,.7);
+    --display:'Bricolage Grotesque',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    --body:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--body);color:var(--text);-webkit-font-smoothing:antialiased;overflow:hidden;
+    background:
+      radial-gradient(1200px 600px at 75% -10%, rgba(240,185,84,.12), transparent 60%),
+      radial-gradient(900px 520px at 8% 112%, rgba(255,101,132,.10), transparent 55%),
+      var(--bg);
+  }
+  #app{display:flex;flex-direction:column;height:100dvh;max-width:760px;margin:0 auto;position:relative}
+
+  header{padding:20px 20px 8px;flex:0 0 auto}
+  .brand{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+  .mark{
+    width:34px;height:34px;border-radius:50%;flex:0 0 auto;position:relative;
+    background:radial-gradient(circle at 50% 50%, #2c2440 0 22%, var(--gold) 23% 25%, #2c2440 26% 44%, var(--gold-dim) 45% 47%, #1c1729 48%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.06), 0 4px 12px rgba(0,0,0,.5);
+  }
+  .mark::after{content:"";position:absolute;inset:0;margin:auto;width:5px;height:5px;border-radius:50%;background:var(--rose)}
+  .brand h1{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:-.02em;line-height:1}
+  .brand span{display:block;font-size:11px;color:var(--muted);font-weight:500;margin-top:3px}
+
+  .composer{position:relative;display:flex;gap:8px}
+  .inputwrap{position:relative;flex:1 1 auto}
+  .inputwrap svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--muted);pointer-events:none}
+  #brief{
+    width:100%;padding:13px 14px 13px 40px;background:var(--surface);border:1px solid var(--line);
+    border-radius:13px;color:var(--text);font-size:14.5px;font-family:var(--body);transition:border-color .18s, box-shadow .18s;
+  }
+  #brief::placeholder{color:var(--muted)}
+  #brief:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,185,84,.16)}
+  #composeBtn{
+    padding:0 18px;border:none;border-radius:13px;background:var(--gold);color:#241c0c;
+    font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap;transition:transform .12s, filter .15s;
+  }
+  #composeBtn:hover{filter:brightness(1.07)}
+  #composeBtn:active{transform:scale(.96)}
+  #composeBtn:disabled{opacity:.6;cursor:default}
+
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 20px 4px;flex:0 0 auto;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    padding:8px 15px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;
+    background:var(--surface);border:1px solid var(--line);color:var(--text);transition:transform .12s, border-color .16s;flex:0 0 auto;
+  }
+  .chip:hover{border-color:var(--gold);transform:translateY(-2px)}
+  .chip.on{background:linear-gradient(90deg, rgba(240,185,84,.22), rgba(255,101,132,.16));border-color:var(--gold);color:var(--gold)}
+
+  main{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:6px 20px 24px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  main::-webkit-scrollbar{width:8px}
+  main::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+
+  .platter{position:relative;width:min(66vw,250px);aspect-ratio:1;margin:18px auto 6px;flex:0 0 auto}
+  .record{
+    position:absolute;inset:0;border-radius:50%;
+    background:
+      radial-gradient(circle at 50% 50%, #0c0a12 0 14%, transparent 14.5%),
+      repeating-radial-gradient(circle at 50% 50%, #15121d 0 2px, #1c1827 2px 3px);
+    box-shadow:0 30px 60px -18px rgba(0,0,0,.85), inset 0 0 0 1px rgba(255,255,255,.04);
+    animation:spin 3.2s linear infinite;
+  }
+  body.paused .record{animation-play-state:paused}
+  .label{
+    position:absolute;inset:0;margin:auto;width:46%;height:46%;border-radius:50%;
+    display:grid;place-items:center;text-align:center;color:#241c0c;font-family:var(--display);font-weight:800;
+    font-size:12px;letter-spacing:.04em;text-transform:uppercase;box-shadow:inset 0 0 0 4px #0c0a12;
+    background:radial-gradient(circle at 50% 35%, var(--gold), var(--gold-dim));
+  }
+  .spindle{position:absolute;inset:0;margin:auto;width:9px;height:9px;border-radius:50%;background:#cdbf9a;box-shadow:0 0 0 2px #0c0a12}
+  .tonearm{position:absolute;top:-4%;right:-10%;width:40%;height:40%;transform-origin:top right;transform:rotate(-26deg);transition:transform .5s cubic-bezier(.22,1,.36,1);pointer-events:none}
+  body.playing .tonearm{transform:rotate(3deg)}
+  .tonearm .pivot{position:absolute;top:0;right:0;width:20px;height:20px;border-radius:50%;background:linear-gradient(145deg,#4a4060,#2c2440);box-shadow:0 4px 10px rgba(0,0,0,.5)}
+  .tonearm .stick{position:absolute;top:9px;right:9px;width:3px;height:88%;background:linear-gradient(#6b6184,#46405c);transform-origin:top;transform:rotate(34deg);border-radius:3px}
+  .tonearm .head{position:absolute;bottom:6%;left:13%;width:12px;height:8px;background:var(--gold);border-radius:2px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+
+  .nowmeta{text-align:center;margin-top:6px}
+  #nowT{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:-.01em;min-height:1.1em}
+  #nowSub{color:var(--gold);font-size:13px;font-weight:600;margin-top:5px;letter-spacing:.03em}
+  #status{color:var(--muted);font-size:12.5px;margin-top:8px;min-height:1.1em}
+
+  .seekwrap{width:100%;max-width:440px;margin:16px 0 4px}
+  .bar{height:5px;border-radius:5px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--rose));transition:width .12s linear}
+  .times{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:7px}
+
+  .controls{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:8px}
+  .iconbtn{width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;flex:0 0 auto;background:transparent;color:var(--text);display:grid;place-items:center;transition:transform .12s, color .15s}
+  .iconbtn:hover{color:var(--gold)}
+  .iconbtn:active{transform:scale(.92)}
+  .iconbtn svg{width:24px;height:24px}
+  .iconbtn.big{width:66px;height:66px;background:var(--gold);color:#241c0c}
+  .iconbtn.big:hover{color:#241c0c;filter:brightness(1.07)}
+  .iconbtn.big svg{width:30px;height:30px}
+
+  .session{width:100%;max-width:460px;margin-top:26px}
+  .session h3{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin-bottom:8px;padding-left:4px}
+  .session .empty{color:var(--muted);font-size:13px;padding:4px;line-height:1.5}
+  .strack{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:11px;cursor:pointer;transition:background .14s}
+  .strack:hover{background:var(--surface)}
+  .strack.active{background:linear-gradient(90deg, rgba(240,185,84,.14), rgba(255,101,132,.08))}
+  .sdot{width:9px;height:9px;border-radius:50%;background:var(--line);flex:0 0 auto}
+  .strack.active .sdot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+  .smeta{flex:1 1 auto;min-width:0}
+  .smeta .st{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .smeta .ss{color:var(--muted);font-size:12px;margin-top:1px}
+
+  .toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:var(--surface-2);border:1px solid var(--line);color:var(--text);padding:11px 16px;border-radius:12px;font-size:13px;box-shadow:var(--shadow);opacity:0;transition:opacity .25s, transform .25s;pointer-events:none;z-index:30;max-width:88%;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){ .record{animation:none!important} *{transition-duration:.01ms!important} }
+</style>
+</head>
+<body class="paused">
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true"></div>
+      <div>
+        <h1>Needle Studio</h1>
+        <span>Original songs, composed live — works right here</span>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="inputwrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <input id="brief" type="text" autocomplete="off" placeholder="Describe a vibe — “rainy late-night lo-fi”…" aria-label="Describe a vibe" />
+      </div>
+      <button id="composeBtn" type="button">Compose</button>
+    </div>
+  </header>
+
+  <div class="chips" id="chips"></div>
+
+  <main id="main">
+    <div class="platter">
+      <div class="record"><div class="label" id="label">—</div></div>
+      <div class="spindle"></div>
+      <div class="tonearm"><div class="pivot"></div><div class="stick"></div><div class="head"></div></div>
+    </div>
+
+    <div class="nowmeta">
+      <div id="nowT">Tap a style to begin</div>
+      <div id="nowSub"></div>
+      <div id="status"></div>
+    </div>
+
+    <div class="seekwrap">
+      <div class="bar"><i id="prog"></i></div>
+      <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+    </div>
+
+    <div class="controls">
+      <button class="iconbtn" id="prev" aria-label="Previous track"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14h-2V5h2zm12 0v14l-10-7 10-7z"/></svg></button>
+      <button class="iconbtn big" id="play" aria-label="Play or pause"></button>
+      <button class="iconbtn" id="next" aria-label="New track"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 5v14h2V5h-2zM5 5v14l10-7L5 5z"/></svg></button>
+    </div>
+
+    <div class="session">
+      <h3>This session</h3>
+      <div id="sessionList"><div class="empty">Tracks you compose will collect here. Each one is original and generated on the spot.</div></div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var $ = function(s){ return document.querySelector(s); };
+  var els = {
+    brief:$("#brief"), composeBtn:$("#composeBtn"), chips:$("#chips"),
+    label:$("#label"), nowT:$("#nowT"), nowSub:$("#nowSub"), status:$("#status"),
+    prog:$("#prog"), cur:$("#cur"), dur:$("#dur"),
+    play:$("#play"), prev:$("#prev"), next:$("#next"),
+    sessionList:$("#sessionList"), toast:$("#toast")
+  };
+  var ICON_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5z"/></svg>';
+  var ICON_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+
+  if(!window.Tone){
+    els.status.textContent = "Sound engine couldn’t load. Reload the page, or open this in a browser tab.";
+    return;
+  }
+
+  // ---------------- Music theory ----------------
+  var SCALES = {
+    major:[0,2,4,5,7,9,11], minor:[0,2,3,5,7,8,10],
+    dorian:[0,2,3,5,7,9,10], pentatonic:[0,3,5,7,10,12,15]
+  };
+  var ROOTS = {C:0,"C#":1,D:2,"D#":3,E:4,F:5,"F#":6,G:7,"G#":8,A:9,"A#":10,B:11};
+
+  // style → musical character
+  var PRESETS = {
+    "Lo-fi":      {mode:"minor",     bpm:78,  drums:"lofi",   prog:[0,5,3,4], bright:0.35, swing:0.18, lead:"soft"},
+    "Chillhop":   {mode:"dorian",    bpm:86,  drums:"lofi",   prog:[1,4,0,5], bright:0.45, swing:0.15, lead:"soft"},
+    "Synthwave":  {mode:"minor",     bpm:104, drums:"four",   prog:[0,5,2,6], bright:0.7,  swing:0,    lead:"bright"},
+    "Ambient":    {mode:"major",     bpm:68,  drums:"none",   prog:[0,4,5,3], bright:0.5,  swing:0,    lead:"pad"},
+    "Pop":        {mode:"major",     bpm:112, drums:"four",   prog:[0,4,5,3], bright:0.8,  swing:0,    lead:"bright"},
+    "House":      {mode:"minor",     bpm:122, drums:"four",   prog:[0,3,4,5], bright:0.75, swing:0,    lead:"bright"},
+    "Jazz":       {mode:"dorian",    bpm:96,  drums:"lofi",   prog:[1,4,0,3], bright:0.55, swing:0.22, lead:"soft"},
+    "Bollywood":  {mode:"minor",     bpm:100, drums:"four",   prog:[0,3,5,4], bright:0.6,  swing:0.08, lead:"bright"}
+  };
+  var STYLE_KEYS = Object.keys(PRESETS);
+
+  var W1=["Velvet","Midnight","Monsoon","Neon","Paper","Slow","Amber","Cassette","Saffron","Glass","Indigo","Static","Marigold","Quiet","Golden","Drizzle"];
+  var W2=["Hours","Tape","Avenue","Rain","Glow","Lanterns","Drift","Static","Window","Bloom","Echoes","Commute","Dusk","Signal","Skyline","Pulse"];
+  function trackName(){ return W1[(Math.random()*W1.length)|0]+" "+W2[(Math.random()*W2.length)|0]; }
+  function pick(a){ return a[(Math.random()*a.length)|0]; }
+
+  function buildScaleMidi(rootMidi, mode){
+    var iv = SCALES[mode] || SCALES.minor, out=[];
+    for(var o=0;o<3;o++) for(var i=0;i<iv.length;i++) out.push(rootMidi + o*12 + iv[i]);
+    return out;
+  }
+  function chordAt(scaleMidi, degreeIdx){
+    var ix=[degreeIdx, degreeIdx+2, degreeIdx+4, degreeIdx+6], notes=[];
+    for(var k=0;k<ix.length;k++){ var j=ix[k]; if(j<scaleMidi.length) notes.push(scaleMidi[j]); }
+    return notes;
+  }
+  function m2n(m){ return Tone.Frequency(m,"midi").toNote(); }
+
+  // ---------------- Build a song spec ----------------
+  function makeSong(styleName, override){
+    var p = PRESETS[styleName] || PRESETS["Lo-fi"];
+    override = override || {};
+    var mode = override.mode && SCALES[override.mode] ? override.mode : p.mode;
+    var bpm  = clampNum(override.bpm, 60, 128, p.bpm);
+    var keyName = (override.key && override.key in ROOTS) ? override.key : pick(Object.keys(ROOTS));
+    var rootMidi = 48 + ROOTS[keyName];           // around C3
+    var scaleMidi = buildScaleMidi(rootMidi, mode);
+    var bright = (typeof override.bright==="number") ? override.bright : p.bright;
+
+    // diatonic 7th chords for the 4-chord loop (start in 2nd octave of the scale)
+    var base = SCALES[mode] ? SCALES[mode].length : 7;
+    var chords = p.prog.map(function(deg){ return chordAt(scaleMidi, deg + base); });
+
+    return {
+      name: override.name || trackName(),
+      style: styleName, mode: mode, key: keyName, bpm: bpm,
+      drums: p.drums, swing: p.swing, lead: p.lead, bright: bright,
+      chords: chords, scaleMidi: scaleMidi, rootMidi: rootMidi
+    };
+  }
+  function clampNum(v,min,max,dflt){ v=parseInt(v,10); if(isNaN(v)) return dflt; return Math.max(min,Math.min(max,v)); }
+
+  // ---------------- Audio graph (built once, on first gesture) ----------------
+  var G=null;
+  async function ensureGraph(){
+    if(G) return G;
+    var reverb = new Tone.Reverb({decay:3.4, wet:0.32});
+    if(reverb.generate) { try{ await reverb.generate(); }catch(e){} }
+    reverb.toDestination();
+    var delay = new Tone.FeedbackDelay({delayTime:"8n.", feedback:0.28, wet:0.22}).connect(reverb);
+    var warmth = new Tone.Filter({type:"lowpass", frequency:2600, Q:0.4}).connect(reverb);
+
+    var pad = new Tone.PolySynth(Tone.Synth).connect(warmth);
+    pad.set({oscillator:{type:"triangle"}, envelope:{attack:0.4, decay:0.6, sustain:0.6, release:1.6}, volume:-15});
+
+    var lead = new Tone.Synth({oscillator:{type:"triangle"}, envelope:{attack:0.02, decay:0.25, sustain:0.25, release:0.5}, volume:-13}).connect(delay);
+
+    var bass = new Tone.Synth({oscillator:{type:"sine"}, envelope:{attack:0.03, decay:0.25, sustain:0.7, release:0.4}, volume:-9}).toDestination();
+
+    var kick = new Tone.MembraneSynth({pitchDecay:0.04, octaves:6, envelope:{attack:0.001, decay:0.32, sustain:0}, volume:-6}).toDestination();
+    var snareFilter = new Tone.Filter(1600,"bandpass").toDestination();
+    var snare = new Tone.NoiseSynth({noise:{type:"white"}, envelope:{attack:0.001, decay:0.16, sustain:0}, volume:-16}).connect(snareFilter);
+    var hatFilter = new Tone.Filter(8000,"highpass").toDestination();
+    var hat = new Tone.NoiseSynth({noise:{type:"white"}, envelope:{attack:0.001, decay:0.045, sustain:0}, volume:-26}).connect(hatFilter);
+
+    // vinyl crackle bed (very subtle, for lo-fi character)
+    var crackleFilter = new Tone.Filter(3200,"bandpass").connect(reverb);
+    var crackle = new Tone.Noise({type:"brown", volume:-42}).connect(crackleFilter);
+
+    G = {reverb,delay,warmth,pad,lead,bass,kick,snare,hat,crackle};
+    return G;
+  }
+
+  // ---------------- Arrangement plan ----------------
+  var TOTAL_BARS = 32;
+  function barFlags(bar){
+    // intro / build / main / break / full  (loops)
+    if(bar < 4)  return {pad:true, bass:false, drums:false, lead:false};
+    if(bar < 8)  return {pad:true, bass:true,  drums:false, lead:false};
+    if(bar < 16) return {pad:true, bass:true,  drums:true,  lead:true};
+    if(bar < 20) return {pad:true, bass:true,  drums:false, lead:true};
+    return            {pad:true, bass:true,  drums:true,  lead:true};
+  }
+
+  // ---------------- Transport / scheduling ----------------
+  var song=null, stepCount=0, playing=false, repeatId=null;
+  var TOTAL_STEPS = TOTAL_BARS*16;
+
+  function scheduleSong(s){
+    Tone.Transport.cancel();
+    Tone.Transport.bpm.value = s.bpm;
+    stepCount = 0;
+    var leadStep = 0;
+
+    repeatId = Tone.Transport.scheduleRepeat(function(time){
+      var step = stepCount % TOTAL_STEPS;
+      var bar  = Math.floor(step/16);
+      var sib  = step % 16;            // step in bar (0..15)
+      var fl   = barFlags(bar);
+      var chord = s.chords[bar % s.chords.length];
+
+      // --- chord + bass on the downbeat ---
+      if(sib===0){
+        if(fl.pad){
+          var pads = chord.map(function(m){ return m2n(m+12); });
+          G.pad.triggerAttackRelease(pads, "1m", time, 0.7);
+        }
+        if(fl.bass){
+          G.bass.triggerAttackRelease(m2n(chord[0]-12), "2n", time, 0.9);
+        }
+        leadStep = 0;
+      }
+      if(sib===8 && fl.bass){
+        G.bass.triggerAttackRelease(m2n(chord[0]-12), "4n", time, 0.7);
+      }
+
+      // --- drums ---
+      var swingT = (s.swing && (sib%2===1)) ? s.swing*(60/s.bpm/4) : 0;
+      if(fl.drums && s.drums!=="none"){
+        if(s.drums==="four"){
+          if(sib%4===0) G.kick.triggerAttackRelease("C1","8n",time);
+          if(sib===4||sib===12) G.snare.triggerAttackRelease("16n",time);
+          if(sib%4===2) G.hat.triggerAttackRelease("32n",time+swingT, 0.8);
+        } else { // lofi
+          if(sib===0||sib===10) G.kick.triggerAttackRelease("C1","8n",time);
+          if(sib===4||sib===12) G.snare.triggerAttackRelease("16n",time, 0.8);
+          if(sib%2===0) G.hat.triggerAttackRelease("32n",time+swingT, 0.7);
+        }
+      }
+
+      // --- lead: gentle arpeggio of chord tones, with space ---
+      if(fl.lead && sib%2===0){
+        var pattern = [0,1,2,3,2,1,0,1];        // index into chord tones
+        var restMask = (s.lead==="pad") ? [1,0,0,0,1,0,0,0] : [1,1,0,1,1,0,1,0];
+        var pIdx = leadStep % pattern.length;
+        if(restMask[pIdx]){
+          var ct = chord[pattern[pIdx] % chord.length];
+          var oct = 12 + (s.bright>0.6 ? 12 : 0);
+          G.lead.triggerAttackRelease(m2n(ct+oct), "8n", time+swingT, 0.55);
+        }
+        leadStep++;
+      }
+
+      stepCount++;
+    }, "16n");
+
+    // loop the whole arrangement endlessly
+    Tone.Transport.loop = true;
+    Tone.Transport.loopStart = 0;
+    Tone.Transport.loopEnd = (TOTAL_BARS) + "m";
+  }
+
+  // ---------------- Playback control ----------------
+  var session=[], curIdx=-1;
+
+  async function startSong(s, addToSession){
+    await ensureGraph();
+    try{ if(G.crackle.state!=="started") G.crackle.start(); }catch(e){}
+    song = s;
+    scheduleSong(s);
+    Tone.Transport.position = 0;
+    setPlaying(true);
+    Tone.Transport.start("+0.1");
+
+    els.label.textContent = s.style;
+    els.nowT.textContent = s.name;
+    els.nowSub.textContent = s.style + " · " + s.key + " " + s.mode + " · " + s.bpm + " BPM";
+    els.status.textContent = "";
+    var total = (TOTAL_BARS*4) * (60/s.bpm);
+    els.dur.textContent = fmt(total);
+
+    if(addToSession){
+      session.push(s); curIdx = session.length-1;
+    }
+    renderSession();
+    markChip(s.style);
+  }
+
+  function setPlaying(on){
+    playing=on;
+    els.play.innerHTML = on?ICON_PAUSE:ICON_PLAY;
+    document.body.classList.toggle("paused",!on);
+    document.body.classList.toggle("playing",on);
+  }
+  async function togglePlay(){
+    if(!song){ // nothing yet → compose a default
+      await composeFromStyle("Lo-fi"); return;
+    }
+    if(playing){ Tone.Transport.pause(); setPlaying(false); }
+    else { await Tone.start(); Tone.Transport.start(); setPlaying(true); }
+  }
+
+  async function composeFromStyle(styleName){
+    await Tone.start();
+    var s = makeSong(styleName);
+    await startSong(s, true);
+  }
+  function newTrackSameStyle(){
+    var styleName = song ? song.style : "Lo-fi";
+    composeFromStyle(styleName);
+  }
+  function prevTrack(){
+    if(curIdx>0){ curIdx--; startSong(session[curIdx], false); }
+    else if(song){ Tone.Transport.position=0; stepCount=0; }
+  }
+
+  // progress loop (visual)
+  function fmt(sec){ sec=Math.max(0,sec||0); var m=Math.floor(sec/60),x=Math.floor(sec%60); return m+":"+(x<10?"0"+x:x); }
+  function frame(){
+    if(playing && song){
+      var total=(TOTAL_BARS*4)*(60/song.bpm);
+      var pos=Tone.Transport.seconds % total;
+      els.cur.textContent=fmt(pos);
+      els.prog.style.width=(pos/total*100)+"%";
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  function renderSession(){
+    if(!session.length){ els.sessionList.innerHTML='<div class="empty">Tracks you compose will collect here. Each one is original and generated on the spot.</div>'; return; }
+    var h="";
+    session.forEach(function(s,i){
+      h+='<div class="strack'+(i===curIdx?' active':'')+'" data-i="'+i+'">'
+        +'<span class="sdot"></span>'
+        +'<div class="smeta"><div class="st">'+esc(s.name)+'</div><div class="ss">'+esc(s.style)+' · '+s.bpm+' BPM</div></div>'
+        +'</div>';
+    });
+    els.sessionList.innerHTML=h;
+  }
+  function esc(t){ return String(t||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];}); }
+
+  // ---------------- Compose from text (Claude API, with local fallback) ----------------
+  function keywordStyle(brief){
+    var t=(brief||"").toLowerCase(), o={};
+    if(/sad|melancholy|lonely|cry|blue|rain|grief/.test(t)) o={style:"Lo-fi",mode:"minor"};
+    else if(/dance|club|party|drive|workout|energy|hype/.test(t)) o={style:"House"};
+    else if(/retro|80s|neon|cyber|night drive|outrun/.test(t)) o={style:"Synthwave"};
+    else if(/sleep|calm|meditate|ambient|space|float|dream/.test(t)) o={style:"Ambient"};
+    else if(/happy|bright|sunny|upbeat|cheer|pop/.test(t)) o={style:"Pop"};
+    else if(/jazz|swing|smoky|noir|coffee/.test(t)) o={style:"Jazz"};
+    else if(/bollywood|hindi|desi|filmi|india|raga/.test(t)) o={style:"Bollywood"};
+    else if(/study|chill|relax|lo-?fi|lofi|focus/.test(t)) o={style:"Lo-fi"};
+    else o={style:"Chillhop"};
+    return o;
+  }
+
+  async function aiCompose(brief){
+    var sys = "You are a music director. From the user's brief, choose parameters for an ORIGINAL instrumental. Do not reproduce, quote, or closely imitate any existing copyrighted song or melody — invent original material. Reply with ONLY a JSON object, no markdown, no prose, with keys: "
+      + 'style (one of: Lo-fi, Chillhop, Synthwave, Ambient, Pop, House, Jazz, Bollywood), '
+      + 'key (one of C,C#,D,D#,E,F,F#,G,G#,A,A#,B), '
+      + 'mode (one of major, minor, dorian, pentatonic), '
+      + 'bpm (integer 60-128), '
+      + 'name (a short, evocative, original track title, max 3 words), '
+      + 'bright (number 0 to 1).';
+    var res = await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ model:"claude-sonnet-4-6", max_tokens:1000, system:sys, messages:[{role:"user", content:String(brief).slice(0,300)}] })
+    });
+    if(!res.ok) throw new Error("api "+res.status);
+    var data = await res.json();
+    var text = (data.content||[]).filter(function(b){return b.type==="text";}).map(function(b){return b.text;}).join("").trim();
+    var clean = text.replace(/```json/gi,"").replace(/```/g,"").trim();
+    var first = clean.indexOf("{"), last = clean.lastIndexOf("}");
+    if(first<0||last<0) throw new Error("no json");
+    return JSON.parse(clean.slice(first,last+1));
+  }
+
+  async function composeFromBrief(){
+    var brief=(els.brief.value||"").trim();
+    if(!brief){ els.brief.focus(); return; }
+    await Tone.start();
+    els.composeBtn.disabled=true; els.composeBtn.textContent="Composing…";
+    els.status.textContent="Composing with Claude…";
+    var spec=null, usedAI=false;
+    try{
+      var r = await aiCompose(brief);
+      var styleName = STYLE_KEYS.indexOf(r.style)>=0 ? r.style : keywordStyle(brief).style;
+      spec = makeSong(styleName, {key:r.key, mode:r.mode, bpm:r.bpm, name:r.name, bright:r.bright});
+      usedAI=true;
+    }catch(e){
+      var ks=keywordStyle(brief);
+      spec = makeSong(ks.style, {mode:ks.mode});
+      spec.name = titleFromBrief(brief);
+    }
+    els.composeBtn.disabled=false; els.composeBtn.textContent="Compose";
+    await startSong(spec, true);
+    toast(usedAI ? "Composed by Claude — original track" : "Composed locally — original track");
+  }
+  function titleFromBrief(brief){
+    var words=brief.replace(/[^a-z0-9 ]/gi,"").split(/\s+/).filter(Boolean).slice(0,2);
+    if(!words.length) return trackName();
+    return words.map(function(w){return w.charAt(0).toUpperCase()+w.slice(1);}).join(" ");
+  }
+
+  var toastT;
+  function toast(msg){ els.toast.textContent=msg; els.toast.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(function(){ els.toast.classList.remove("show"); },2600); }
+
+  // ---------------- Chips ----------------
+  function markChip(styleName){
+    els.chips.querySelectorAll(".chip").forEach(function(c){ c.classList.toggle("on", c.textContent===styleName); });
+  }
+  STYLE_KEYS.forEach(function(name){
+    var b=document.createElement("button"); b.className="chip"; b.type="button"; b.textContent=name;
+    b.addEventListener("click", function(){ composeFromStyle(name); });
+    els.chips.appendChild(b);
+  });
+
+  // ---------------- Wire events ----------------
+  els.play.addEventListener("click", togglePlay);
+  els.next.addEventListener("click", newTrackSameStyle);
+  els.prev.addEventListener("click", prevTrack);
+  els.composeBtn.addEventListener("click", composeFromBrief);
+  els.brief.addEventListener("keydown", function(e){ if(e.key==="Enter") composeFromBrief(); });
+  els.sessionList.addEventListener("click", function(e){
+    var row=e.target.closest(".strack"); if(!row) return;
+    var i=parseInt(row.getAttribute("data-i"),10);
+    if(!isNaN(i)&&session[i]){ curIdx=i; startSong(session[i], false); }
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.target===els.brief) return;
+    if(e.code==="Space"){ e.preventDefault(); togglePlay(); }
+  });
+
+  els.play.innerHTML = ICON_PLAY;
+})();
+</script>
+</body>
+</html>
